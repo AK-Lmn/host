@@ -17,11 +17,11 @@ export const HOSTS = [
   {
     id: 'northflank',
     name: 'Northflank Sandbox',
-    status: 'unchecked',
-    size: '2 services, 1 database, always on (vendor figures)',
-    card: false,
-    why: 'The best free candidate we found: its pricing page marks the Sandbox plan "No card needed" and "Always on, no sleeping", and it has an API.',
-    catch: 'Not tried by us yet. Its FAQ says a card you enter is only verified, so check at sign-up that it is not asked for. Limited compute.',
+    status: 'card',
+    size: '0.1 shared vCPU, 256 MB, 2 services (the free plan as offered on 2026-11-28)',
+    card: true,
+    why: 'Its pricing page says "No card needed" and "Always on, no sleeping", and it has an API.',
+    catch: 'Tried on 2026-11-28: the account and team are free with no card, but the form to create a service says "Creating this service requires a card" (to verify the account). So nothing runs without one. The free machine is also small.',
     url: 'https://northflank.com/pricing',
   },
   {
