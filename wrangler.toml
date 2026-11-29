@@ -7,8 +7,8 @@ routes = [{ pattern = "host.flisk.si", custom_domain = true }]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "host"
-database_id = "2a194096-d112-4786-a584-2e13d4e18750"
+database_name = "flisk-inference"
+database_id = "f72dd429-fe8d-459c-ae1e-8ab1793ed315"
 
 [vars]
 PUBLIC_ORIGIN = "https://host.flisk.si"
