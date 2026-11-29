@@ -1,5 +1,5 @@
 -- host storage on D1. Never a provider key in plain text.
-CREATE TABLE IF NOT EXISTS keys (
+CREATE TABLE IF NOT EXISTS host_keys (
   hash TEXT PRIMARY KEY,        -- SHA-256 of the host key
   id TEXT NOT NULL,             -- first 12 characters of the hash, shown and used to revoke
   login TEXT NOT NULL,          -- GitHub login
@@ -8,10 +8,10 @@ CREATE TABLE IF NOT EXISTS keys (
   created TEXT,
   last_used TEXT
 );
-CREATE INDEX IF NOT EXISTS keys_login ON keys (login);
+CREATE INDEX IF NOT EXISTS host_keys_login ON host_keys (login);
 
 -- Hosting-provider keys connected in the cabinet, encrypted with PROVIDER_KEYS_SECRET (src/vault.js).
-CREATE TABLE IF NOT EXISTS provider_keys (
+CREATE TABLE IF NOT EXISTS host_provider_keys (
   login TEXT NOT NULL,
   provider TEXT NOT NULL,
   sealed TEXT NOT NULL,          -- base64(iv || AES-GCM ciphertext)
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS provider_keys (
 );
 
 -- Pod hosts (fleetd) host started, one row each. The fleetd token is sealed like a provider key.
-CREATE TABLE IF NOT EXISTS hosts (
+CREATE TABLE IF NOT EXISTS host_hosts (
   n INTEGER PRIMARY KEY AUTOINCREMENT,
   login TEXT NOT NULL,
   ref TEXT NOT NULL,             -- host_<provider>_<provider id>
@@ -31,11 +31,11 @@ CREATE TABLE IF NOT EXISTS hosts (
   created TEXT NOT NULL,
   removed TEXT
 );
-CREATE INDEX IF NOT EXISTS hosts_login ON hosts (login, created);
-CREATE INDEX IF NOT EXISTS hosts_ref ON hosts (login, ref);
+CREATE INDEX IF NOT EXISTS host_hosts_login ON host_hosts (login, created);
+CREATE INDEX IF NOT EXISTS host_hosts_ref ON host_hosts (login, ref);
 
 -- The hosting provider a person starts hosts on by default (the picker in the cabinet). Never a key.
-CREATE TABLE IF NOT EXISTS prefs (
+CREATE TABLE IF NOT EXISTS host_prefs (
   login TEXT PRIMARY KEY,
   default_provider TEXT NOT NULL,
   updated TEXT NOT NULL
