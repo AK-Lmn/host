@@ -71,7 +71,7 @@ describe('cabinet', () => {
     const done = await (await post(env, c, '/console/providers/render/connect', { key: secret })).text();
     expect(done).not.toContain(secret);
     expect(await (await get(env, c, '/console?section=providers')).text()).not.toContain(secret);
-    const stored = JSON.stringify(env.DB.raw.query('select * from provider_keys').all());
+    const stored = JSON.stringify(env.DB.raw.query('select * from host_provider_keys').all());
     expect(stored.length).toBeGreaterThan(10);
     expect(stored).not.toContain(secret);
     const seen = [];
