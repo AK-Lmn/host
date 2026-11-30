@@ -1,4 +1,7 @@
 import { HOSTS, LABEL, CHECKED } from './hosts.js';
+import { ZH_HOSTS, ZH_LABEL } from './zh.js';
+import en from './copy/en.json' with { type: 'json' };
+import zh from './copy/zh.json' with { type: 'json' };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -75,10 +78,10 @@ export const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/
 export const FONT_PRECONNECT = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
 const HOST_IMAGE = 'https://raw.githubusercontent.com/flisk-sh/flisk-emoji/main/apps/png/host-512.png';
 const THEME_COLOR_META = '<meta name="theme-color" content="#f7f5e4"><meta name="theme-color" content="#f7f5e4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121210" media="(prefers-color-scheme: dark)">';
-const headMetadata = ({ title, description = '', canonical = '', noindex = false }) =>
+const headMetadata = ({ title, description = '', canonical = '', noindex = false, alternates = '' }) =>
   `${THEME_COLOR_META}<title>${esc(title)}</title>${description ? `\n<meta name="description" content="${esc(description)}">` : ''}${noindex ? '\n<meta name="robots" content="noindex">' : ''}` +
   (canonical ? `
-<link rel="canonical" href="${esc(canonical)}">
+<link rel="canonical" href="${esc(canonical)}">${alternates}
 <meta property="og:type" content="website">
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}">
@@ -136,41 +139,44 @@ ${body}
   });
 }
 
-export function hostsPage(origin = 'https://host.flisk.si') {
-  const rows = HOSTS.map(
-    (h) => `<article class="h" id="${esc(h.id)}"><header><h3><a href="${esc(h.url)}" rel="noopener">${esc(h.name)}</a></h3><span class="tag ${esc(h.status)}">${esc(LABEL[h.status])}</span></header>
-<div class="sz">${esc(h.size)}${h.card === true ? ' · card needed' : h.card === false ? ' · no card' : ''}</div>
-<p>${esc(h.why)}</p><p class="c"><b>Catch:</b> ${esc(h.catch)}</p></article>`,
-  ).join('\n');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-${headMetadata({
-    title: 'Host: free places to run your AI agent',
-    description: 'Your AI agent needs a computer that stays on. A list of free ones, with the catch for each: Hugging Face Spaces, Oracle Always Free, Render, Koyeb, Fly and Cloudflare.',
-    canonical: new URL('/', origin).href,
-  })}
+const COPY = { en, zh };
+export const LANGS = Object.keys(COPY);
+const hreflangLinks = (origin) =>
+  `\n<link rel="alternate" hreflang="en" href="${new URL('/', origin).href}">\n<link rel="alternate" hreflang="zh" href="${new URL('/zh/', origin).href}">\n<link rel="alternate" hreflang="x-default" href="${new URL('/', origin).href}">`;
+
+export function hostsPage(origin = 'https://host.flisk.si', lang = 'en') {
+  const c = COPY[lang] || COPY.en;
+  const isZh = c === COPY.zh;
+  const rows = HOSTS.map((h) => {
+    const x = isZh ? ZH_HOSTS[h.id] || h : h;
+    const label = isZh ? ZH_LABEL[h.status] : LABEL[h.status];
+    return `<article class="h" id="${esc(h.id)}"><header><h3><a href="${esc(h.url)}" rel="noopener">${esc(h.name)}</a></h3><span class="tag ${esc(h.status)}">${esc(label)}</span></header>
+<div class="sz">${esc(x.size)}${h.card === true ? c.card : h.card === false ? c.noCard : ''}</div>
+<p>${esc(x.why)}</p><p class="c"><b>${c.catchLabel}</b> ${esc(x.catch)}</p></article>`;
+  }).join('\n');
+  const nav = [['/rating', c.nav[0]], [`${c.path}#setup`, c.nav[1]], ['/docs', c.nav[2]], ['https://inference.flisk.si', 'Inference'], ['https://github.com/flisk-sh/fleet/tree/main/fleetd', 'fleetd'], [c.other[0], c.other[1], 'lang']];
+  const fleetRepo = 'https://github.com/flisk-sh/fleet/tree/main/fleetd';
+  const li = (a) => a.map((t) => `<li>${t}</li>`).join('\n');
+  return `<!doctype html><html lang="${c.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${headMetadata({ title: c.title, description: c.description, canonical: new URL(c.path, origin).href, alternates: hreflangLinks(origin) })}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2322c55e'/%3E%3C/svg%3E"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${FONT_PRECONNECT}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>${CSS}</style><script defer data-domain="host.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Host" data-icon="host" data-accent="#16a34a" data-free-key data-key-url="/console?section=keys" data-text="Free places to run your own agent pods." defer></script></head><body><div class="frame">
-${topbar({ name: 'Host', sw: SWITCH('host'), nav: SITE_NAV, cta: ['/console', 'Console'] })}<div class="pad">
-<h1>Run your AI agent for free.</h1>
-<p class="lede">Sign in to get a free key. It starts your AI agent on a free computer that stays on. Below, every free option we checked and its catch.</p>
-<p class="getkey"><a class="btn-key next-cta" data-next-cta href="${FREE_KEY_HREF}">Get a free API key</a><span>No card. Sign in with GitHub.</span></p>
-<div class="flow"><div>Your agent<small>the thing you built</small></div><i>→</i><div>A free machine<small>from the list below</small></div><i>→</i><div>Runs for you<small>mind the catch</small></div></div>
-<div class="links"><a href="#setup">Set it up in 4 steps →</a><a href="https://github.com/flisk-sh/fleet/tree/main/fleetd">fleetd on GitHub →</a><a href="https://fleet.flisk.si">Fleet →</a><a href="https://inference.flisk.si">Free AI models →</a></div>
-<div class="fam"><div><b>inference</b><span>free AI models</span></div><div><b>fleet</b><span>safe places for agents</span></div><div><b>host</b><span>free places to run them</span></div></div>
-<h2>Where</h2>
+${topbar({ name: 'Host', sw: SWITCH('host'), nav, cta: ['/console', c.cta] })}<div class="pad">
+<h1>${c.h1}</h1>
+<p class="lede">${c.lede}</p>
+<p class="getkey"><a class="btn-key next-cta" data-next-cta href="${FREE_KEY_HREF}">${c.key}</a><span>${c.keyNote}</span></p>
+<div class="flow">${c.flow.map(([a, b]) => `<div>${a}<small>${b}</small></div>`).join('<i>→</i>')}</div>
+<div class="links"><a href="#setup">${c.links[0]}</a><a href="${fleetRepo}">${c.links[1]}</a><a href="https://fleet.flisk.si">${c.links[2]}</a><a href="https://inference.flisk.si">${c.links[3]}</a></div>
+<div class="fam">${c.fam.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>
+<h2>${c.where}</h2>
 <div class="hosts">${rows}</div>
-<p class="note">A "pod" is the small space one agent runs in. Want a hosted sandbox instead? See the <a href="/rating">rating of sandboxes with no card and a link</a>.</p><p class="note">Checked ${esc(CHECKED)} from each vendor's public page and our own tries. Limits change: read the vendor's page before you rely on one. Pods on these hosts are not sandboxes: use them for your own agents, never for strangers' code.</p>
-<h2 id="setup">Set up fleetd on any Docker host in 4 steps</h2>
-<ol><li>Get a host that runs Docker and has a public https address (pick one above). Keep its address.</li>
-<li>Easiest: run the ready-made image <code>ghcr.io/flisk-sh/fleetd:latest</code> (port 7860). Or put <code>fleetd.mjs</code> from <a href="https://github.com/flisk-sh/fleet/tree/main/fleetd">the fleet repo</a> and this <code>Dockerfile</code> in a folder and build it:<pre>${esc(DOCKERFILE)}</pre></li>
-<li>In the host's settings add a secret <code>FLEETD_TOKEN</code>: any random string of 16 or more characters.</li>
-<li>In fleet, connect the provider <b>Fleet pod</b> with <code>token@https://your-host-address</code>. Check it first: <code>curl https://your-host-address/health</code> answers <code>{"ok":true}</code>.</li></ol>
-<h2 id="bench">Time your own pods</h2>
-<p class="note">Want to know if running many pods at once helps your agent? Fleet has a bench you can run with your own keys. Nothing is sent to us. It runs the same tasks one at a time, many at a time, and on warm pods, then prints the times and any failures.</p>
-<ol><li>Get the fleet repo: <code>git clone https://github.com/flisk-sh/fleet</code>.</li>
-<li>No account needed to try it: <code>bun scripts/bench-local.mjs</code> runs it against a fleetd on your own computer.</li>
-<li>For your own host or cloud: <code>FLEET_KEY=fleet_... PROVIDER=fleetpod PROVIDER_KEY=token@https://your-host-address bun scripts/bench-fanout.mjs</code>.</li></ol>
-<p class="note">Many pods at once is faster when your tasks do not depend on each other. Read the failed column too: a fast run that fails is not a result.</p>
+<p class="note">${c.note1.replace('{rating}', `<a href="/rating">${c.ratingLink}</a>`)}</p><p class="note">${c.note2.replace('{checked}', esc(CHECKED))}</p>
+<h2 id="setup">${c.setup}</h2>
+<ol>${li(c.steps.map((t) => t.replace('{repo}', fleetRepo).replace('{dockerfile}', esc(DOCKERFILE))))}</ol>
+<h2 id="bench">${c.bench}</h2>
+<p class="note">${c.benchNote}</p>
+<ol>${li(c.benchSteps)}</ol>
+<p class="note">${c.benchEnd}</p>
 </div></div></body></html>`;
 }

@@ -1,0 +1,78 @@
+{
+ "lang": "zh-Hans",
+ "path": "/zh/",
+ "other": [
+  "/",
+  "English",
+  "en"
+ ],
+ "title": "Host：免费运行你的 AI 智能体",
+ "description": "你的 AI 智能体需要一台一直开机的电脑。这里列出免费的选择及各自的限制：Hugging Face Spaces、Oracle Always Free、Render、Koyeb、Fly 和 Cloudflare。",
+ "nav": [
+  "评分",
+  "设置",
+  "API"
+ ],
+ "cta": "控制台",
+ "home": "Host 首页",
+ "h1": "免费运行你的 AI 智能体。",
+ "lede": "登录即可获得免费密钥，用它在一台一直开机的免费电脑上启动你的 AI 智能体。下面是我们查过的所有免费选项及其限制。",
+ "key": "获取免费 API 密钥",
+ "keyNote": "无需银行卡，使用 GitHub 登录。",
+ "flow": [
+  [
+   "你的智能体",
+   "你构建的东西"
+  ],
+  [
+   "一台免费机器",
+   "来自下面的列表"
+  ],
+  [
+   "为你运行",
+   "注意限制"
+  ]
+ ],
+ "links": [
+  "4 步完成设置 →",
+  "GitHub 上的 fleetd →",
+  "Fleet →",
+  "免费 AI 模型 →"
+ ],
+ "fam": [
+  [
+   "inference",
+   "免费 AI 模型"
+  ],
+  [
+   "fleet",
+   "智能体的安全场所"
+  ],
+  [
+   "host",
+   "运行它们的免费场所"
+  ]
+ ],
+ "where": "去哪里",
+ "catchLabel": "限制：",
+ "noCard": " · 无需银行卡",
+ "card": " · 需要银行卡",
+ "note1": "“Pod”是单个智能体运行的小空间。想用托管沙箱？请看{rating}。",
+ "ratingLink": "无需银行卡且有链接的沙箱评分（英文）",
+ "note2": "{checked} 检查，来源为各厂商的公开页面和我们自己的试用。限制会变化：依赖前请先阅读厂商页面。这些主机上的 Pod 不是沙箱：只用于你自己的智能体，切勿运行陌生人的代码。",
+ "setup": "在任意 Docker 主机上 4 步设置 fleetd",
+ "steps": [
+  "准备一台运行 Docker 且有公开 https 地址的主机（从上面选一个），记下它的地址。",
+  "最简单：运行现成镜像 <code>ghcr.io/flisk-sh/fleetd:latest</code>（端口 7860）。或者把 <a href=\"{repo}\">fleet 仓库</a>中的 <code>fleetd.mjs</code> 和下面这个 <code>Dockerfile</code> 放进一个文件夹并构建：<pre>{dockerfile}</pre>",
+  "在主机设置中添加一个密钥 <code>FLEETD_TOKEN</code>：任意 16 个字符以上的随机字符串。",
+  "在 fleet 中，用 <code>token@https://your-host-address</code> 连接提供方 <b>Fleet pod</b>。先检查：<code>curl https://your-host-address/health</code> 应返回 <code>{\"ok\":true}</code>。"
+ ],
+ "bench": "给你自己的 Pod 计时",
+ "benchNote": "想知道同时运行多个 Pod 是否对你的智能体有帮助？Fleet 提供一个可用你自己的密钥运行的基准测试，不会向我们发送任何数据。它会依次、并发以及在预热的 Pod 上运行相同任务，然后打印耗时和所有失败。",
+ "benchSteps": [
+  "获取 fleet 仓库：<code>git clone https://github.com/flisk-sh/fleet</code>。",
+  "无需账号即可试用：<code>bun scripts/bench-local.mjs</code> 会针对你自己电脑上的 fleetd 运行。",
+  "针对你自己的主机或云：<code>FLEET_KEY=fleet_... PROVIDER=fleetpod PROVIDER_KEY=token@https://your-host-address bun scripts/bench-fanout.mjs</code>。"
+ ],
+ "benchEnd": "当任务之间互不依赖时，同时运行多个 Pod 更快。也请看失败一列：快但失败的运行不算结果。"
+}
