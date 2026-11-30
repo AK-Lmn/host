@@ -1,0 +1,78 @@
+{
+ "lang": "en",
+ "path": "/",
+ "other": [
+  "/zh/",
+  "中文",
+  "zh"
+ ],
+ "title": "Host: free places to run your AI agent",
+ "description": "Your AI agent needs a computer that stays on. A list of free ones, with the catch for each: Hugging Face Spaces, Oracle Always Free, Render, Koyeb, Fly and Cloudflare.",
+ "nav": [
+  "Rating",
+  "Set up",
+  "API"
+ ],
+ "cta": "Console",
+ "home": "Host home",
+ "h1": "Run your AI agent for free.",
+ "lede": "Sign in to get a free key. It starts your AI agent on a free computer that stays on. Below, every free option we checked and its catch.",
+ "key": "Get a free API key",
+ "keyNote": "No card. Sign in with GitHub.",
+ "flow": [
+  [
+   "Your agent",
+   "the thing you built"
+  ],
+  [
+   "A free machine",
+   "from the list below"
+  ],
+  [
+   "Runs for you",
+   "mind the catch"
+  ]
+ ],
+ "links": [
+  "Set it up in 4 steps →",
+  "fleetd on GitHub →",
+  "Fleet →",
+  "Free AI models →"
+ ],
+ "fam": [
+  [
+   "inference",
+   "free AI models"
+  ],
+  [
+   "fleet",
+   "safe places for agents"
+  ],
+  [
+   "host",
+   "free places to run them"
+  ]
+ ],
+ "where": "Where",
+ "catchLabel": "Catch:",
+ "noCard": " · no card",
+ "card": " · card needed",
+ "note1": "A \"pod\" is the small space one agent runs in. Want a hosted sandbox instead? See the {rating}.",
+ "ratingLink": "rating of sandboxes with no card and a link",
+ "note2": "Checked {checked} from each vendor's public page and our own tries. Limits change: read the vendor's page before you rely on one. Pods on these hosts are not sandboxes: use them for your own agents, never for strangers' code.",
+ "setup": "Set up fleetd on any Docker host in 4 steps",
+ "steps": [
+  "Get a host that runs Docker and has a public https address (pick one above). Keep its address.",
+  "Easiest: run the ready-made image <code>ghcr.io/flisk-sh/fleetd:latest</code> (port 7860). Or put <code>fleetd.mjs</code> from <a href=\"{repo}\">the fleet repo</a> and this <code>Dockerfile</code> in a folder and build it:<pre>{dockerfile}</pre>",
+  "In the host's settings add a secret <code>FLEETD_TOKEN</code>: any random string of 16 or more characters.",
+  "In fleet, connect the provider <b>Fleet pod</b> with <code>token@https://your-host-address</code>. Check it first: <code>curl https://your-host-address/health</code> answers <code>{\"ok\":true}</code>."
+ ],
+ "bench": "Time your own pods",
+ "benchNote": "Want to know if running many pods at once helps your agent? Fleet has a bench you can run with your own keys. Nothing is sent to us. It runs the same tasks one at a time, many at a time, and on warm pods, then prints the times and any failures.",
+ "benchSteps": [
+  "Get the fleet repo: <code>git clone https://github.com/flisk-sh/fleet</code>.",
+  "No account needed to try it: <code>bun scripts/bench-local.mjs</code> runs it against a fleetd on your own computer.",
+  "For your own host or cloud: <code>FLEET_KEY=fleet_... PROVIDER=fleetpod PROVIDER_KEY=token@https://your-host-address bun scripts/bench-fanout.mjs</code>."
+ ],
+ "benchEnd": "Many pods at once is faster when your tasks do not depend on each other. Read the failed column too: a fast run that fails is not a result."
+}

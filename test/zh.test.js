@@ -9,7 +9,7 @@ test('/zh/ is Simplified Chinese with its own canonical', async () => {
   const res = await handle(new Request('https://host.flisk.si/zh/'));
   expect(res.status).toBe(200);
   const html = await res.text();
-  expect(html).toContain('<html lang="zh">');
+  expect(html).toContain('<html lang="zh-Hans">');
   expect(html).toContain('<link rel="canonical" href="https://host.flisk.si/zh/">');
   expect(html).toContain('免费运行你的 AI 智能体');
 });

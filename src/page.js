@@ -1,5 +1,7 @@
 import { HOSTS, LABEL, CHECKED } from './hosts.js';
 import { ZH_HOSTS, ZH_LABEL } from './zh.js';
+import en from './copy/en.json' with { type: 'json' };
+import zh from './copy/zh.json' with { type: 'json' };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -137,79 +139,17 @@ ${body}
   });
 }
 
-const COPY = {
-  en: {
-    lang: 'en', path: '/', other: ['/zh/', '中文', 'zh'],
-    title: 'Host: free places to run your AI agent',
-    description: 'Your AI agent needs a computer that stays on. A list of free ones, with the catch for each: Hugging Face Spaces, Oracle Always Free, Render, Koyeb, Fly and Cloudflare.',
-    nav: ['Rating', 'Set up', 'API'], cta: 'Console', home: 'Host home',
-    h1: 'Run your AI agent for free.',
-    lede: 'Sign in to get a free key. It starts your AI agent on a free computer that stays on. Below, every free option we checked and its catch.',
-    key: 'Get a free API key', keyNote: 'No card. Sign in with GitHub.',
-    flow: [['Your agent', 'the thing you built'], ['A free machine', 'from the list below'], ['Runs for you', 'mind the catch']],
-    links: ['Set it up in 4 steps →', 'fleetd on GitHub →', 'Fleet →', 'Free AI models →'],
-    fam: [['inference', 'free AI models'], ['fleet', 'safe places for agents'], ['host', 'free places to run them']],
-    where: 'Where', catchLabel: 'Catch:', noCard: ' · no card', card: ' · card needed',
-    note1: (rating) => `A "pod" is the small space one agent runs in. Want a hosted sandbox instead? See the ${rating}.`, ratingLink: 'rating of sandboxes with no card and a link',
-    note2: (c) => `Checked ${c} from each vendor's public page and our own tries. Limits change: read the vendor's page before you rely on one. Pods on these hosts are not sandboxes: use them for your own agents, never for strangers' code.`,
-    setup: 'Set up fleetd on any Docker host in 4 steps',
-    steps: (fleetRepo, dockerfile) => [
-      'Get a host that runs Docker and has a public https address (pick one above). Keep its address.',
-      `Easiest: run the ready-made image <code>ghcr.io/flisk-sh/fleetd:latest</code> (port 7860). Or put <code>fleetd.mjs</code> from <a href="${fleetRepo}">the fleet repo</a> and this <code>Dockerfile</code> in a folder and build it:<pre>${dockerfile}</pre>`,
-      "In the host's settings add a secret <code>FLEETD_TOKEN</code>: any random string of 16 or more characters.",
-      'In fleet, connect the provider <b>Fleet pod</b> with <code>token@https://your-host-address</code>. Check it first: <code>curl https://your-host-address/health</code> answers <code>{"ok":true}</code>.',
-    ],
-    bench: 'Time your own pods',
-    benchNote: 'Want to know if running many pods at once helps your agent? Fleet has a bench you can run with your own keys. Nothing is sent to us. It runs the same tasks one at a time, many at a time, and on warm pods, then prints the times and any failures.',
-    benchSteps: [
-      'Get the fleet repo: <code>git clone https://github.com/flisk-sh/fleet</code>.',
-      'No account needed to try it: <code>bun scripts/bench-local.mjs</code> runs it against a fleetd on your own computer.',
-      'For your own host or cloud: <code>FLEET_KEY=fleet_... PROVIDER=fleetpod PROVIDER_KEY=token@https://your-host-address bun scripts/bench-fanout.mjs</code>.',
-    ],
-    benchEnd: 'Many pods at once is faster when your tasks do not depend on each other. Read the failed column too: a fast run that fails is not a result.',
-  },
-  zh: {
-    lang: 'zh', path: '/zh/', other: ['/', 'English', 'en'],
-    title: 'Host：免费运行你的 AI 智能体',
-    description: '你的 AI 智能体需要一台一直开机的电脑。这里列出免费的选择及各自的限制：Hugging Face Spaces、Oracle Always Free、Render、Koyeb、Fly 和 Cloudflare。',
-    nav: ['评分', '设置', 'API'], cta: '控制台', home: 'Host 首页',
-    h1: '免费运行你的 AI 智能体。',
-    lede: '登录即可获得免费密钥，用它在一台一直开机的免费电脑上启动你的 AI 智能体。下面是我们查过的所有免费选项及其限制。',
-    key: '获取免费 API 密钥', keyNote: '无需银行卡，使用 GitHub 登录。',
-    flow: [['你的智能体', '你构建的东西'], ['一台免费机器', '来自下面的列表'], ['为你运行', '注意限制']],
-    links: ['4 步完成设置 →', 'GitHub 上的 fleetd →', 'Fleet →', '免费 AI 模型 →'],
-    fam: [['inference', '免费 AI 模型'], ['fleet', '智能体的安全场所'], ['host', '运行它们的免费场所']],
-    where: '去哪里', catchLabel: '限制：', noCard: ' · 无需银行卡', card: ' · 需要银行卡',
-    note1: (rating) => `“Pod”是单个智能体运行的小空间。想用托管沙箱？请看${rating}。`, ratingLink: '无需银行卡且有链接的沙箱评分（英文）',
-    note2: (c) => `${c} 检查，来源为各厂商的公开页面和我们自己的试用。限制会变化：依赖前请先阅读厂商页面。这些主机上的 Pod 不是沙箱：只用于你自己的智能体，切勿运行陌生人的代码。`,
-    setup: '在任意 Docker 主机上 4 步设置 fleetd',
-    steps: (fleetRepo, dockerfile) => [
-      '准备一台运行 Docker 且有公开 https 地址的主机（从上面选一个），记下它的地址。',
-      `最简单：运行现成镜像 <code>ghcr.io/flisk-sh/fleetd:latest</code>（端口 7860）。或者把 <a href="${fleetRepo}">fleet 仓库</a>中的 <code>fleetd.mjs</code> 和下面这个 <code>Dockerfile</code> 放进一个文件夹并构建：<pre>${dockerfile}</pre>`,
-      '在主机设置中添加一个密钥 <code>FLEETD_TOKEN</code>：任意 16 个字符以上的随机字符串。',
-      '在 fleet 中，用 <code>token@https://your-host-address</code> 连接提供方 <b>Fleet pod</b>。先检查：<code>curl https://your-host-address/health</code> 应返回 <code>{"ok":true}</code>。',
-    ],
-    bench: '给你自己的 Pod 计时',
-    benchNote: '想知道同时运行多个 Pod 是否对你的智能体有帮助？Fleet 提供一个可用你自己的密钥运行的基准测试，不会向我们发送任何数据。它会依次、并发以及在预热的 Pod 上运行相同任务，然后打印耗时和所有失败。',
-    benchSteps: [
-      '获取 fleet 仓库：<code>git clone https://github.com/flisk-sh/fleet</code>。',
-      '无需账号即可试用：<code>bun scripts/bench-local.mjs</code> 会针对你自己电脑上的 fleetd 运行。',
-      '针对你自己的主机或云：<code>FLEET_KEY=fleet_... PROVIDER=fleetpod PROVIDER_KEY=token@https://your-host-address bun scripts/bench-fanout.mjs</code>。',
-    ],
-    benchEnd: '当任务之间互不依赖时，同时运行多个 Pod 更快。也请看失败一列：快但失败的运行不算结果。',
-  },
-};
-
+const COPY = { en, zh };
 export const LANGS = Object.keys(COPY);
 const hreflangLinks = (origin) =>
   `\n<link rel="alternate" hreflang="en" href="${new URL('/', origin).href}">\n<link rel="alternate" hreflang="zh" href="${new URL('/zh/', origin).href}">\n<link rel="alternate" hreflang="x-default" href="${new URL('/', origin).href}">`;
 
 export function hostsPage(origin = 'https://host.flisk.si', lang = 'en') {
   const c = COPY[lang] || COPY.en;
-  const zh = c.lang === 'zh';
+  const isZh = c === COPY.zh;
   const rows = HOSTS.map((h) => {
-    const x = zh ? ZH_HOSTS[h.id] || h : h;
-    const label = zh ? ZH_LABEL[h.status] : LABEL[h.status];
+    const x = isZh ? ZH_HOSTS[h.id] || h : h;
+    const label = isZh ? ZH_LABEL[h.status] : LABEL[h.status];
     return `<article class="h" id="${esc(h.id)}"><header><h3><a href="${esc(h.url)}" rel="noopener">${esc(h.name)}</a></h3><span class="tag ${esc(h.status)}">${esc(label)}</span></header>
 <div class="sz">${esc(x.size)}${h.card === true ? c.card : h.card === false ? c.noCard : ''}</div>
 <p>${esc(x.why)}</p><p class="c"><b>${c.catchLabel}</b> ${esc(x.catch)}</p></article>`;
@@ -231,9 +171,9 @@ ${topbar({ name: 'Host', sw: SWITCH('host'), nav, cta: ['/console', c.cta] })}<d
 <div class="fam">${c.fam.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>
 <h2>${c.where}</h2>
 <div class="hosts">${rows}</div>
-<p class="note">${c.note1(`<a href="/rating">${c.ratingLink}</a>`)}</p><p class="note">${c.note2(esc(CHECKED))}</p>
+<p class="note">${c.note1.replace('{rating}', `<a href="/rating">${c.ratingLink}</a>`)}</p><p class="note">${c.note2.replace('{checked}', esc(CHECKED))}</p>
 <h2 id="setup">${c.setup}</h2>
-<ol>${li(c.steps(fleetRepo, esc(DOCKERFILE)))}</ol>
+<ol>${li(c.steps.map((t) => t.replace('{repo}', fleetRepo).replace('{dockerfile}', esc(DOCKERFILE))))}</ol>
 <h2 id="bench">${c.bench}</h2>
 <p class="note">${c.benchNote}</p>
 <ol>${li(c.benchSteps)}</ol>
