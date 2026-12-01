@@ -1,0 +1,35 @@
+import { describe, expect, test } from 'bun:test';
+import { CHECKED, HOSTS, LABEL } from '../src/hosts.js';
+
+describe('host catalog', () => {
+  test('every entry has what the page shows, a known status, and an https link', () => {
+    const ids = new Set();
+    for (const h of HOSTS) {
+      expect(ids.has(h.id)).toBe(false);
+      ids.add(h.id);
+      for (const k of ['id', 'name', 'status', 'size', 'why', 'catch', 'url']) expect(typeof h[k]).toBe('string');
+      expect(typeof h.card).toBe('boolean');
+      expect(Object.keys(LABEL)).toContain(h.status);
+      expect(h.url).toMatch(/^https:\/\//);
+    }
+  });
+
+  test('the check date is a real date', () => {
+    expect(CHECKED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Number.isNaN(Date.parse(CHECKED))).toBe(false);
+  });
+
+  test('a host that needs a card is never marked as free of one', () => {
+    for (const h of HOSTS) if (h.status === 'card') expect(h.card).toBe(true);
+    expect(HOSTS.find((h) => h.id === 'northflank').card).toBe(true);
+  });
+
+  test('the second pass entries are there with their catches', () => {
+    const by = Object.fromEntries(HOSTS.map((h) => [h.id, h]));
+    expect(by.railway.card).toBe(false);
+    expect(by.railway.catch).toContain('sleeps');
+    expect(by.deno.catch).toContain('JavaScript');
+    expect(by.vercel.catch).toContain('45 minutes');
+    expect(by.daytona.catch).toContain('15 idle minutes');
+  });
+});
