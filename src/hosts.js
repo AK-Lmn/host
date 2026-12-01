@@ -1,7 +1,8 @@
-// The free places a fleetd pod host can run, as checked on 2026-11-13 from each vendor's public page and our own tries.
+// The free places a fleetd pod host can run, as checked from each vendor's public page and our own tries.
+// 2026-11-13 first pass; 2026-12-01 a second pass read the vendor's own pricing and docs pages for Railway, Daytona, Deno Deploy, Vercel and Northflank.
 // status: use = proven to work with no card (none yet); card = free but wants a card; paid = needs a paid plan;
 //         limited = free but it stops or runs out; unchecked = not tested by us.
-export const CHECKED = '2026-11-13';
+export const CHECKED = '2026-12-01';
 
 export const HOSTS = [
   {
@@ -46,13 +47,43 @@ export const HOSTS = [
   },
   {
     id: 'railway',
-    name: 'Railway trial',
-    status: 'limited',
-    size: 'small trial credit',
+    name: 'Railway Free plan',
+    status: 'unchecked',
+    size: '$1 of usage a month, up to 1 vCPU and 0.5 GB per service, 3 services',
     card: false,
-    why: 'Deploys a Docker image and has an API.',
-    catch: 'Reports disagree: a one-time $5 credit for 30 days, then about $1 a month. It runs out, so it is a trial, not free. Connector written from the docs, not tried.',
+    why: 'The best lead from the 2026-12-01 pass. Its pricing page says "No credit card required" and "The Free plan does not expire". The API (GraphQL) makes a service from a Docker image, and each service gets a public domain. It sleeps when idle and wakes on the next request, so a script can wake it by calling its URL.',
+    catch: 'The $1 a month credit cannot keep 512 MB running all month, so it sleeps; the pages do not say what happens when the credit runs out. 0.5 GB is just under what fleetd likes. Docker images on the Free plan and the exact create calls are not tried by us. The separate one-time $5 trial lasts 30 days.',
     url: 'https://railway.com/pricing',
+  },
+  {
+    id: 'daytona',
+    name: 'Daytona',
+    status: 'limited',
+    size: '$200 of free compute, sandboxes from 1 GiB',
+    card: false,
+    why: 'A sandbox API (create, start, delete) with public preview URLs, and its sign-up says "no credit card required".',
+    catch: 'The free offer is a $200 credit, and the pages never say it lasts forever. A sandbox stops after 15 idle minutes by default and a script has to call the start endpoint to wake it; whether a visit to its URL wakes it is not documented. Not tried, no connector yet.',
+    url: 'https://www.daytona.io/pricing',
+  },
+  {
+    id: 'deno',
+    name: 'Deno Deploy',
+    status: 'limited',
+    size: '1M requests, 10 hours of CPU a month, 10 apps',
+    card: false,
+    why: 'Free for small projects with a scripted API, and it scales to zero.',
+    catch: 'It runs JavaScript apps, not a Docker image, so it cannot run fleetd as it is. Its own page says "Deno Deploy will be sunset in April 2027". Not a host for pods.',
+    url: 'https://deno.com/pricing',
+  },
+  {
+    id: 'vercel',
+    name: 'Vercel (Sandbox, container runtime)',
+    status: 'limited',
+    size: 'Hobby: 5 CPU-hours and 420 GB-hours of memory a month',
+    card: false,
+    why: 'Free Hobby plan. Sandbox has an SDK and CLI; the container runtime (beta) deploys an OCI image as a function.',
+    catch: 'Sandbox sessions end after 45 minutes and images must come from its own registry. The container runtime is beta and scales down after 5 idle minutes. Going over the Hobby allowance pauses the team. Neither page says a card is never needed. Not a fit for an always-on host.',
+    url: 'https://vercel.com/docs/sandbox/pricing',
   },
   {
     id: 'oracle',
