@@ -72,9 +72,9 @@ describe('host.flisk.si', () => {
     expect(head.indexOf(google)).toBeLessThan(head.indexOf(stylesheet));
     expect(head.indexOf(gstatic)).toBeLessThan(head.indexOf(stylesheet));
   });
-  test('no script in the page except the shared Flisk bar and Flisk Analytics', async () => {
+  test('no script in the page except the shared Flisk bar, Flisk Analytics and the language pill inline script', async () => {
     const html = await (await get('/')).text();
-    expect([...html.matchAll(/<script[^>]*>/g)].map((m) => m[0])).toEqual(['<script defer data-domain="host.flisk.si" src="https://flisk.sh/a.js">', '<script src="https://flisk.si/assets/bar.js" data-product="Host" data-icon="host" data-accent="#16a34a" data-free-key data-key-url="/console?section=keys" data-text="Free places to run your own agent pods." defer>']);
+    expect([...html.matchAll(/<script[^>]*>/g)].map((m) => m[0])).toEqual(['<script defer data-domain="host.flisk.si" src="https://flisk.sh/a.js">', '<script src="https://flisk.si/assets/bar.js" data-product="Host" data-icon="host" data-accent="#16a34a" data-free-key data-key-url="/console?section=keys" data-text="Free places to run your own agent pods." defer>', '<script>']);
   });
 });
 

@@ -31,9 +31,13 @@ test('English stays the default at / with a canonical and no redirect', async ()
   expect(html).toContain('<link rel="canonical" href="https://host.flisk.si/">');
 });
 
-test('each language links to the other', async () => {
-  expect(await get('/')).toContain('<a class="lang" href="/zh/">中文</a>');
-  expect(await get('/zh/')).toContain('<a class="lang" href="/">English</a>');
+test('the language pill links each language to the other and marks the current one', async () => {
+  const home = await get('/');
+  expect(home).toContain('<a href="/" hreflang="en" lang="en" aria-current="true">English</a>');
+  expect(home).toContain('<a href="/zh/" hreflang="zh" lang="zh-Hans">中文</a>');
+  const zh = await get('/zh/');
+  expect(zh).toContain('<a href="/" hreflang="en" lang="en">English</a>');
+  expect(zh).toContain('<a href="/zh/" hreflang="zh" lang="zh-Hans" aria-current="true">中文</a>');
 });
 
 test('the sitemap lists both languages with alternates', async () => {
