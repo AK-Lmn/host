@@ -23,7 +23,7 @@ a{color:inherit}.m{font-family:var(--mono);text-transform:uppercase;letter-spaci
 .swp a.on i{background:#22c55e;border-color:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.7);animation:swpulse 1.8s infinite}
 @keyframes swpulse{70%{box-shadow:0 0 0 6px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
 @media (prefers-reduced-motion:reduce){.swp a.on i{animation:none}}
-.top nav{display:flex;gap:22px;align-items:center;padding:0 20px;margin-left:auto}
+.top nav{display:flex;gap:22px;align-items:center;padding:0 20px;margin-left:auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 .top nav a{position:relative;text-decoration:none;padding:19px 0;white-space:nowrap}
 .top nav a::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--green);transform:scaleX(0);transform-origin:left;transition:transform .18s}
 .top nav a:hover::after,.top nav a[aria-current]::after{transform:scaleX(1)}
@@ -41,7 +41,7 @@ a{color:inherit}.m{font-family:var(--mono);text-transform:uppercase;letter-spaci
 .lang-menu a{display:flex;justify-content:space-between;gap:14px;padding:8px 14px;white-space:nowrap;text-decoration:none;color:var(--ink)}
 .lang-menu a:hover{background:var(--paper)}
 .lang-menu a[aria-current="true"]{color:var(--green)}
-.lang-menu a[aria-current="true"]::after{content:"\2713"}
+.lang-menu a[aria-current="true"]::after{content:"\\2713"}
 @media (max-width:600px){.top .brand{padding:0 12px}.top{height:auto;flex-wrap:wrap}.top .brand{height:54px}.top nav{display:none}.top .cta{margin-left:auto;height:54px}.top .swp{order:3;width:100%;border-right:0;border-top:1px solid var(--ink);padding:8px 12px}.swp span{display:flex;width:100%}.swp a{flex:1;justify-content:center;padding:7px 4px}.top nav{gap:14px;padding:0 12px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.top nav a{white-space:nowrap}.top .cta{padding:0 14px}}
 @media (max-width:600px){.top .lang{margin:0 10px 0 auto}.top .cta{margin-left:0}}
 /* Between 601px and 980px the product switcher moves to its own full-width row, so the bar holds the nav, the language pill and the CTA. */
@@ -89,23 +89,25 @@ export const SITE_LANGS = [
 ];
 
 // The language pill: its current language is the summary label. The current language's row links to
-// this same page (an empty href); every other row links to that language's home page.
-export const langPill = (current = 'en') => {
+// this same page (`here`, the page path, or that language's home page when none is given); every other
+// row links to that language's home page.
+export const langPill = (current = 'en', here = '') => {
   const cur = SITE_LANGS.find((l) => l.code === current) || SITE_LANGS[0];
   const globe = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13M2.5 4.8h11M2.5 11.2h11"/></svg>';
   return `<details class="lang"><summary aria-label="Language">${globe}<span>${esc(cur.short)}</span></summary>` +
     `<div class="lang-menu">${SITE_LANGS.map((l) => {
-      const here = l.code === cur.code;
-      return `<a href="${here ? '' : esc(l.home_path)}" hreflang="${esc(l.hreflang)}" lang="${esc(l.lang)}"${here ? ' aria-current="true"' : ''}>${esc(l.native_name)}</a>`;
+      const isCur = l.code === cur.code;
+      const href = isCur ? here || l.home_path : l.home_path;
+      return `<a href="${esc(href)}" hreflang="${esc(l.hreflang)}" lang="${esc(l.lang)}"${isCur ? ' aria-current="true"' : ''}>${esc(l.native_name)}</a>`;
     }).join('')}</div></details>` +
     `<script>(()=>{const d=document.querySelector('.top details.lang');if(!d)return;document.addEventListener('click',e=>{if(d.open&&!d.contains(e.target))d.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){d.open=false;d.querySelector('summary').focus()}})})();</script>`;
 };
 
-export const topbar = ({ name, nav, cta, sw = [], current = '', lang = 'en' }) =>
+export const topbar = ({ name, nav, cta, sw = [], current = '', lang = 'en', path = '' }) =>
   `<div class="top m"><a class="brand" href="/" aria-label="${esc(name)} home"><b>${esc(name)}</b></a>` +
   (sw.length ? `<div class="swp"><span aria-label="Flisk pod products">${sw.map(([href, label, on]) => `<a${on ? ' class="on" aria-current="true"' : ''} href="${esc(href)}"><i></i>${esc(label)}</a>`).join('')}</span></div>` : '') +
   `<nav aria-label="${esc(name)}">${nav.map(([href, label, cls = '']) => `<a${cls ? ` class="${cls}"` : ''} href="${esc(href)}"${href === current ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>` +
-  langPill(lang) +
+  langPill(lang, path) +
   `<span data-flisk-login hidden></span>` +
   `<a class="cta" href="${esc(cta[0])}">${esc(cta[1])} <i aria-hidden="true">→</i></a></div>`;
 
@@ -129,11 +131,11 @@ const headMetadata = ({ title, description = '', canonical = '', noindex = false
 <meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${HOST_IMAGE}">` : '');
 // A full page around `body`, with the standard header. Cabinet pages pass noindex.
-export const shell = ({ title, description = '', canonical = '', body, extraCss = '', noindex = false, cta = ['/console', 'Console'] }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export const shell = ({ title, description = '', canonical = '', body, extraCss = '', noindex = false, cta = ['/console', 'Console'], path = '' }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${headMetadata({ title, description, canonical, noindex })}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2322c55e'/%3E%3C/svg%3E"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${FONT_PRECONNECT}${FONTS}<style>${CSS}${extraCss}</style><script defer data-domain="host.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Host" data-icon="host" data-accent="#16a34a" data-free-key data-key-url="/console?section=keys" data-text="Free places to run your own agent pods." defer></script></head><body><div class="frame">
-${topbar({ name: 'Host', sw: SWITCH('host'), nav: SITE_NAV, cta })}${body}</div></body></html>`;
+${topbar({ name: 'Host', sw: SWITCH('host'), nav: SITE_NAV, cta, path })}${body}</div></body></html>`;
 
 const RATING_CSS = `
 .rt{width:100%;border-collapse:collapse;border:1px solid var(--ink);background:var(--card);font-size:14px}
@@ -160,6 +162,7 @@ export function ratingPage(rows, rated) {
     )
     .join('\n');
   return shell({
+    path: '/rating',
     title: 'Sandbox rating: no card, with a link',
     description: 'Hosted sandbox providers ranked by two things: can you start with no credit card, and does the sandbox give you a public link to your app.',
     extraCss: RATING_CSS,
@@ -199,7 +202,7 @@ ${headMetadata({ title: c.title, description: c.description, canonical: new URL(
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2322c55e'/%3E%3C/svg%3E"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${FONT_PRECONNECT}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>${CSS}</style><script defer data-domain="host.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Host" data-icon="host" data-accent="#16a34a" data-free-key data-key-url="/console?section=keys" data-text="Free places to run your own agent pods." defer></script></head><body><div class="frame">
-${topbar({ name: 'Host', sw: SWITCH('host'), nav, cta: ['/console', c.cta], lang: isZh ? 'zh' : 'en' })}<div class="pad">
+${topbar({ name: 'Host', sw: SWITCH('host'), nav, cta: ['/console', c.cta], lang: isZh ? 'zh' : 'en', path: c.path })}<div class="pad">
 <h1>${c.h1}</h1>
 <p class="lede">${c.lede}</p>
 <p class="getkey"><a class="btn-key next-cta" data-next-cta href="${FREE_KEY_HREF}">${c.key}</a><span>${c.keyNote}</span></p>
