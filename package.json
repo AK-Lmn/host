@@ -3,6 +3,8 @@
   "name": "host",
   "private": true,
   "type": "module",
+  "repository": {"type": "git", "url": "git+https://github.com/flisk-sh/host.git"},
+  "engines": {"node": ">=22"},
   "description": "host.flisk.si: where to run your own agent pods for free.",
   "license": "MIT",
   "scripts": {
