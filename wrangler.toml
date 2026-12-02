@@ -12,3 +12,10 @@ database_id = "f72dd429-fe8d-459c-ae1e-8ab1793ed315"
 
 [vars]
 PUBLIC_ORIGIN = "https://host.flisk.si"
+
+[observability]
+enabled = true
+# Sample 10% of invocations to limit log volume.
+head_sampling_rate = 0.1
+
+# Keep invocation logs so request failures can be diagnosed.
