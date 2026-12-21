@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { CHECKED, HOSTS, LABEL } from '../src/hosts.js';
+import { ZH_HOSTS } from '../src/zh.js';
 
 describe('host catalog', () => {
   test('every entry has what the page shows, a known status, and an https link', () => {
@@ -33,6 +34,14 @@ describe('host catalog', () => {
     expect(e2b.why).toContain('not a Docker host');
   });
 
+  test('Sevalla needs a card and says its credit runs out', () => {
+    const s = HOSTS.find((h) => h.id === 'sevalla');
+    expect(s.status).toBe('card');
+    expect(s.card).toBe(true);
+    expect(s.catch).toContain('$20');
+    expect(s.catch).toContain('not tried');
+  });
+
   test('the second pass entries are there with their catches', () => {
     const by = Object.fromEntries(HOSTS.map((h) => [h.id, h]));
     expect(by.railway.card).toBe(false);
@@ -40,5 +49,20 @@ describe('host catalog', () => {
     expect(by.deno.catch).toContain('JavaScript');
     expect(by.vercel.catch).toContain('45 minutes');
     expect(by.daytona.catch).toContain('15 idle minutes');
+  });
+
+  test('the 2026-12-17 entries say what the vendor pages say, and that none was tried', () => {
+    const by = Object.fromEntries(HOSTS.map((h) => [h.id, h]));
+    expect(by.railway.size).toContain('$5 of usage every month');
+    for (const id of ['altare', 'vpsfree', 'gratisvps', 'vpswala', 'back4app']) {
+      expect(by[id].card).toBe(false);
+      expect(by[id].catch).toContain('not tried');
+    }
+    expect(by.vpsfree.catch).toContain('10 days');
+    expect(by.gratisvps.catch).toContain('1 year');
+  });
+
+  test('every host has Chinese copy', () => {
+    for (const h of HOSTS) expect(Object.keys(ZH_HOSTS[h.id] ?? {})).toEqual(['size', 'why', 'catch']);
   });
 });

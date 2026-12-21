@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { HOSTS } from '../src/hosts.js';
 import { handle } from '../src/index.js';
+import { ZH_HOSTS } from '../src/zh.js';
 
 const get = async (path) => (await handle(new Request(`https://host.flisk.si${path}`))).text();
 const hreflangs = (html) => [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map((m) => [m[1], m[2]]);
@@ -45,4 +47,14 @@ test('the sitemap lists both languages with alternates', async () => {
   expect(xml).toContain('<loc>https://host.flisk.si/zh/</loc>');
   expect(xml).toContain('hreflang="zh" href="https://host.flisk.si/zh/"');
   expect(xml).toContain('hreflang="x-default" href="https://host.flisk.si/"');
+});
+
+test('every host catalog entry has a Chinese translation', () => {
+  for (const host of HOSTS) {
+    const entry = ZH_HOSTS[host.id];
+    expect(entry, `missing ZH_HOSTS entry for ${host.id}`).toBeDefined();
+    expect(entry.size.length).toBeGreaterThan(0);
+    expect(entry.why.length).toBeGreaterThan(0);
+    expect(entry.catch.length).toBeGreaterThan(0);
+  }
 });

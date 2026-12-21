@@ -1,3 +1,4 @@
+import { FAVICON_PATH, FAVICON_SVG } from './favicon.js';
 import { HOSTS, CHECKED } from './hosts.js';
 import { ranked, RATED } from './rating.js';
 import { esc, hostsPage, ratingPage } from './page.js';
@@ -10,6 +11,10 @@ import { getDefaultProvider, setDefaultProvider, connectProvider, createKey, dis
 import { overMinuteLimit } from './limit.js';
 import { withSecurityHeaders } from './security-headers.js';
 import { TOUCH_ICON_PNG } from './touch-icon.js';
+
+function safeDecode(value) {
+  try { return decodeURIComponent(value); } catch { return null; }
+}
 
 // RFC 9116 asks the file to carry an Expires no more than a year out, so compute it per request: a fixed date
 // goes stale and, once it is under six months, the test below (and a reader) sees an expiring contact.
@@ -121,6 +126,7 @@ async function route(request, env = {}, opts = {}) {
   if (request.method === 'GET' && path === '/v1/sandbox-rating') return Response.json({ rated: RATED, sandboxes: ranked() }, { headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' } });
   if (request.method === 'GET' && path === '/v1/hosts-catalog') return Response.json({ checked: CHECKED, hosts: HOSTS }, { headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' } });
 
+  if (request.method === 'GET' && path === FAVICON_PATH) return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/apple-touch-icon.png') return new Response(TOUCH_ICON_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/.well-known/security.txt') return new Response(securityTxt(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response(`${CONTENT_SIGNALS}Sitemap: ${origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -149,7 +155,7 @@ async function route(request, env = {}, opts = {}) {
     const login = await githubLogin(env, code, fetchImpl);
     if (!login) return html(messagePage('Sign-in failed', "GitHub didn't confirm the sign-in. Start again."), 400);
     const nextCookie = /(?:^|;\s*)host_next=([^;]+)/.exec(request.headers.get('cookie') || '')?.[1];
-    const headers = new Headers({ location: safeNext(nextCookie ? decodeURIComponent(nextCookie) : '') });
+    const headers = new Headers({ location: safeNext(nextCookie ? (safeDecode(nextCookie) ?? '') : '') });
     headers.append('set-cookie', await makeSession(env, login));
     headers.append('set-cookie', 'host_state=; Path=/auth; Max-Age=0');
     headers.append('set-cookie', 'host_next=; Path=/auth; Max-Age=0');
@@ -211,7 +217,8 @@ async function route(request, env = {}, opts = {}) {
       }
       m = /^\/console\/hosts\/([^/]+)\/stop$/.exec(path);
       if (m) {
-        const done = await stopHost(env, login, decodeURIComponent(m[1]), { fetchImpl, providers });
+        const ref = safeDecode(m[1]);
+        const done = ref === null ? { error: 'no such host' } : await stopHost(env, login, ref, { fetchImpl, providers });
         return page('hosts', done.error ? { error: done.error } : { notice: 'Host stopped.' });
       }
     }
@@ -235,7 +242,8 @@ async function route(request, env = {}, opts = {}) {
     }
     const m = /^\/v1\/hosts\/([^/]+)$/.exec(path);
     if (m) {
-      const ref = decodeURIComponent(m[1]);
+      const ref = safeDecode(m[1]);
+      if (ref === null) return json(404, { error: 'no such host' });
       if (request.method === 'GET') {
         const h = await getHost(env, login, ref);
         return h ? json(200, { id: h.id, provider: h.provider, url: h.url, created: h.created, removed: h.removed, credential: h.token ? `${h.token}@${h.url}` : null }) : json(404, { error: 'no such host' });
@@ -267,4 +275,12 @@ export async function handle(request, env = {}, opts = {}) {
   return out;
 }
 
-export default { fetch: async (request, env) => withSecurityHeaders(await handle(request, env)) };
+// Plain HTTP goes to HTTPS with a 301 that keeps path and query. Localhost stays HTTP for `bun scripts/dev.mjs`.
+export function httpsRedirect(request) {
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return null;
+  url.protocol = 'https:';
+  return new Response(null, { status: 301, headers: { location: url.toString() } });
+}
+
+export default { fetch: async (request, env) => withSecurityHeaders(httpsRedirect(request) || await handle(request, env)) };
