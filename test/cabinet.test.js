@@ -166,7 +166,26 @@ describe('cabinet reloads', () => {
     const forbidden = async () => new Response(JSON.stringify({ message: 'INTERACTIVE_SESSION_REQUIRED' }), { status: 403 });
     await expect(sd.remove('k', 'c9', { fetchImpl: forbidden })).rejects.toThrow('delete it in the SnapDeploy dashboard');
     const noFreeHours = async (url) => new Response('{}', { status: url.endsWith('/start') ? 402 : 200 });
-    await expect(sd.create('k', { name: 'h2', token: 't' }, { fetchImpl: async (u, i) => (u.endsWith('/containers') ? new Response('{"id":"c1"}', { status: 200 }) : noFreeHours(u)) })).rejects.toThrow('HTTP 402');
+    const sdSeen = [];
+    await expect(sd.create('k', { name: 'h2', token: 't' }, {
+      fetchImpl: async (u, i) => {
+        sdSeen.push(`${i?.method || 'GET'} ${u}`);
+        return u.endsWith('/containers') ? new Response('{"id":"c1"}', { status: 200 }) : noFreeHours(u);
+      },
+    })).rejects.toThrow('HTTP 402');
+    expect(sdSeen).toContain('DELETE https://snapdeploy.dev/api/mobile/containers/c1');
+
+    const { default: render } = await import('../src/providers/render.js');
+    const renderSeen = [];
+    await expect(render.create('k', { name: 'r1', token: 't' }, {
+      fetchImpl: async (u, i) => {
+        renderSeen.push(`${i?.method || 'GET'} ${u}`);
+        if (u.includes('/owners')) return new Response(JSON.stringify([{ owner: { id: 'o1' } }]), { status: 200 });
+        if (i?.method === 'POST') return new Response(JSON.stringify({ service: { id: 'srv-1' } }), { status: 200 });
+        return new Response('{}', { status: 200 });
+      },
+    })).rejects.toThrow('Render returned no service id or url');
+    expect(renderSeen).toContain('DELETE https://api.render.com/v1/services/srv-1');
   });
 
   test('provider picker: lists providers with their catch, saves a default, start uses it', async () => {
@@ -193,5 +212,16 @@ describe('cabinet reloads', () => {
     const started = await post(env2, c2, '/console/hosts', { provider: 'demo', remember: '1' });
     expect(await started.text()).toContain('Host started');
     expect(await (await get(env2, c2, '/console?section=hosts')).text()).toContain('id="host-now">Demo');
+
+    // disconnecting the default provider clears it from host_prefs and "Your pods run on" (#125)
+    const env3 = mkEnv();
+    const c3 = await signIn(env3);
+    await post(env3, c3, '/console/providers/render/connect', { key: 'rnd_1234567890' });
+    await post(env3, c3, '/console/default', { provider: 'render' });
+    expect(await (await get(env3, c3, '/console?section=hosts')).text()).toContain('id="host-now">Render');
+    await post(env3, c3, '/console/providers/render/disconnect', {});
+    const afterDisconnect = await (await get(env3, c3, '/console?section=hosts')).text();
+    expect(afterDisconnect).toContain('id="host-now">not chosen yet');
+    expect(afterDisconnect).not.toContain('id="host-now">Render');
   });
 });
