@@ -166,7 +166,26 @@ describe('cabinet reloads', () => {
     const forbidden = async () => new Response(JSON.stringify({ message: 'INTERACTIVE_SESSION_REQUIRED' }), { status: 403 });
     await expect(sd.remove('k', 'c9', { fetchImpl: forbidden })).rejects.toThrow('delete it in the SnapDeploy dashboard');
     const noFreeHours = async (url) => new Response('{}', { status: url.endsWith('/start') ? 402 : 200 });
-    await expect(sd.create('k', { name: 'h2', token: 't' }, { fetchImpl: async (u, i) => (u.endsWith('/containers') ? new Response('{"id":"c1"}', { status: 200 }) : noFreeHours(u)) })).rejects.toThrow('HTTP 402');
+    const sdSeen = [];
+    await expect(sd.create('k', { name: 'h2', token: 't' }, {
+      fetchImpl: async (u, i) => {
+        sdSeen.push(`${i?.method || 'GET'} ${u}`);
+        return u.endsWith('/containers') ? new Response('{"id":"c1"}', { status: 200 }) : noFreeHours(u);
+      },
+    })).rejects.toThrow('HTTP 402');
+    expect(sdSeen).toContain('DELETE https://snapdeploy.dev/api/mobile/containers/c1');
+
+    const { default: render } = await import('../src/providers/render.js');
+    const renderSeen = [];
+    await expect(render.create('k', { name: 'r1', token: 't' }, {
+      fetchImpl: async (u, i) => {
+        renderSeen.push(`${i?.method || 'GET'} ${u}`);
+        if (u.includes('/owners')) return new Response(JSON.stringify([{ owner: { id: 'o1' } }]), { status: 200 });
+        if (i?.method === 'POST') return new Response(JSON.stringify({ service: { id: 'srv-1' } }), { status: 200 });
+        return new Response('{}', { status: 200 });
+      },
+    })).rejects.toThrow('Render returned no service id or url');
+    expect(renderSeen).toContain('DELETE https://api.render.com/v1/services/srv-1');
   });
 
   test('provider picker: lists providers with their catch, saves a default, start uses it', async () => {
@@ -194,21 +213,32 @@ describe('cabinet reloads', () => {
     expect(await started.text()).toContain('Host started');
     expect(await (await get(env2, c2, '/console?section=hosts')).text()).toContain('id="host-now">Demo');
 
-    // stopping a host after disconnecting its provider key refuses and keeps the host row (#118)
+    // disconnecting the default provider clears it from host_prefs and "Your pods run on" (#125)
     const env3 = mkEnv();
     const c3 = await signIn(env3);
     await post(env3, c3, '/console/providers/render/connect', { key: 'rnd_1234567890' });
-    const fetch1 = async (u) => new Response(JSON.stringify(String(u).includes('/owners') ? [{ owner: { id: 'o1' } }] : { service: { id: 'srv-1', serviceDetails: { url: 'https://x.onrender.com' } } }), { status: 200 });
-    await handle(new Request('https://host.test/console/hosts', { method: 'POST', headers: { cookie: c3, origin: 'https://host.test' }, body: new URLSearchParams({ provider: 'render' }) }), env3, { fetchImpl: fetch1 });
+    await post(env3, c3, '/console/default', { provider: 'render' });
+    expect(await (await get(env3, c3, '/console?section=hosts')).text()).toContain('id="host-now">Render');
     await post(env3, c3, '/console/providers/render/disconnect', {});
-    const stopPage = await post(env3, c3, '/console/hosts/host_render_srv-1/stop', {});
+    const afterDisconnect = await (await get(env3, c3, '/console?section=hosts')).text();
+    expect(afterDisconnect).toContain('id="host-now">not chosen yet');
+    expect(afterDisconnect).not.toContain('id="host-now">Render');
+
+    // stopping a host after disconnecting its provider key refuses and keeps the host row (#118)
+    const env4 = mkEnv();
+    const c4 = await signIn(env4);
+    await post(env4, c4, '/console/providers/render/connect', { key: 'rnd_1234567890' });
+    const fetch1 = async (u) => new Response(JSON.stringify(String(u).includes('/owners') ? [{ owner: { id: 'o1' } }] : { service: { id: 'srv-1', serviceDetails: { url: 'https://x.onrender.com' } } }), { status: 200 });
+    await handle(new Request('https://host.test/console/hosts', { method: 'POST', headers: { cookie: c4, origin: 'https://host.test' }, body: new URLSearchParams({ provider: 'render' }) }), env4, { fetchImpl: fetch1 });
+    await post(env4, c4, '/console/providers/render/disconnect', {});
+    const stopPage = await post(env4, c4, '/console/hosts/host_render_srv-1/stop', {});
     const stopHtml = await stopPage.text();
     expect(stopHtml).not.toContain('Host stopped');
     expect(stopHtml).toContain('Render');
     expect(stopHtml).toContain('srv-1');
-    const keyHtml = await (await post(env3, c3, '/console/keys', { name: 'k118' })).text();
+    const keyHtml = await (await post(env4, c4, '/console/keys', { name: 'k118' })).text();
     const apiToken = /host_[A-Za-z0-9_-]+/.exec(keyHtml)[0];
-    const apiDel = await handle(new Request('https://host.test/v1/hosts/host_render_srv-1', { method: 'DELETE', headers: { authorization: `Bearer ${apiToken}` } }), env3);
+    const apiDel = await handle(new Request('https://host.test/v1/hosts/host_render_srv-1', { method: 'DELETE', headers: { authorization: `Bearer ${apiToken}` } }), env4);
     expect(apiDel.status).toBe(400);
     expect((await apiDel.json()).error).toContain('srv-1');
   });

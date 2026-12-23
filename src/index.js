@@ -1,15 +1,29 @@
+import { FAVICON_PATH } from './favicon.js';
 import { HOSTS, CHECKED } from './hosts.js';
 import { ranked, RATED } from './rating.js';
 import { esc, hostsPage, ratingPage } from './page.js';
 import { cabinetPage, docsPage, messagePage } from './console.js';
 import { PROVIDERS, hostRef, parseRef } from './providers/index.js';
-import { bearer, githubAuthorizeUrl, githubLogin, newToken } from './auth.js';
-import { clearSession, makeSession, readSession, sameOrigin } from './session.js';
+import { bearer, newToken } from './auth.js';
+import { fliskSession } from './flisk-session.js';
+import { fillLater, noteLogin, ownsName, recordSignIn } from './people.js';
+import { personRoutes } from './person.js';
 import { vaultReady } from './vault.js';
 import { getDefaultProvider, setDefaultProvider, connectProvider, createKey, disconnectProvider, getHost, listConnections, listHosts, listKeys, loginForKey, markHostRemoved, providerKey, recordHost, revokeKey } from './store.js';
 import { overMinuteLimit } from './limit.js';
 import { withSecurityHeaders } from './security-headers.js';
-import { TOUCH_ICON_PNG } from './touch-icon.js';
+import { ICON_SVG, TOUCH_PNG_BASE64 } from './icon.js';
+
+const TOUCH_ICON_PNG = Uint8Array.from(atob(TOUCH_PNG_BASE64), (c) => c.charCodeAt(0));
+
+// Sign-in by someone whose GitHub name another account had when host's rows were made (src/people.js).
+const OTHER_ACCOUNT = ['This name has data from another account', 'Host already holds data under your GitHub name for a different GitHub account, so it cannot sign you in. Write to us privately: github.com/flisk-sh/host/security/advisories/new'];
+
+const auth = fliskSession({ slug: 'host', days: 7 });
+
+function safeDecode(value) {
+  try { return decodeURIComponent(value); } catch { return null; }
+}
 
 // RFC 9116 asks the file to carry an Expires no more than a year out, so compute it per request: a fixed date
 // goes stale and, once it is under six months, the test below (and a reader) sees an expiring contact.
@@ -59,7 +73,7 @@ const CONTENT_SIGNALS = `# As a condition of accessing this website, you agree t
 `;
 const HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { ...HEADERS, ...extra } });
-const NOT_FOUND_HTML = '<!doctype html>\n<meta charset="utf-8">\n<title>Page not found</title>\n<p>Nothing lives at this address. <a href="/">Go home</a>.</p>\n';
+const NOT_FOUND_HTML = '<!doctype html>\n<meta charset="utf-8">\n<title>Page not found</title>\n<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">\n<style>body{font:400 16px/1.5 "Flisk Sans",system-ui,sans-serif}</style>\n<p>Nothing lives at this address. <a href="/">Go home</a>.</p>\n';
 const notFound = () => html(NOT_FOUND_HTML, 404, { 'cache-control': 'public, max-age=300' });
 const json = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const redirect = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, ...extra } });
@@ -115,6 +129,11 @@ async function route(request, env = {}, opts = {}) {
   const url = new URL(request.url);
   const path = url.pathname;
   const origin = env.PUBLIC_ORIGIN || url.origin;
+  const site = { ...env, PUBLIC_ORIGIN: origin };
+
+  // ---- account.flisk.si: a person downloads or deletes their data (src/person.js)
+  const person = await personRoutes(request, env, { origin, fetchImpl, providers });
+  if (person) return person;
 
   // ---- public
   if (request.method === 'GET' && path === '/') return html(hostsPage(origin), 200, { 'cache-control': 'public, max-age=300' });
@@ -124,6 +143,7 @@ async function route(request, env = {}, opts = {}) {
   if (request.method === 'GET' && path === '/v1/sandbox-rating') return Response.json({ rated: RATED, sandboxes: ranked() }, { headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' } });
   if (request.method === 'GET' && path === '/v1/hosts-catalog') return Response.json({ checked: CHECKED, hosts: HOSTS }, { headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' } });
 
+  if (request.method === 'GET' && path === FAVICON_PATH) return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/apple-touch-icon.png') return new Response(TOUCH_ICON_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/.well-known/security.txt') return new Response(securityTxt(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response(`${CONTENT_SIGNALS}Sitemap: ${origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -135,40 +155,31 @@ async function route(request, env = {}, opts = {}) {
   if (request.method === 'GET' && path === '/auth/start') {
     if (!env.DB || !env.SESSION_SECRET) return html(messagePage('Sign-in is not set up', 'This copy of host has no key store or session secret yet.'), 503);
     const next = safeNext(url.searchParams.get('next'));
-    if (await readSession(env, request)) return redirect(next);
-    if (env.DEV_LOGIN) return redirect(next, { 'set-cookie': await makeSession(env, env.DEV_LOGIN) });
-    if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return html(messagePage('Sign-in is not set up', 'GitHub sign-in has not been connected yet.'), 503);
-    const state = crypto.randomUUID();
-    const headers = new Headers({ location: githubAuthorizeUrl({ ...env, PUBLIC_ORIGIN: origin }, state) });
-    headers.append('set-cookie', `host_state=${state}; Path=/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
-    headers.append('set-cookie', `host_next=${encodeURIComponent(next)}; Path=/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
-    return new Response(null, { status: 302, headers });
+    const switching = url.searchParams.get('switch') === '1';
+    if (!switching && (await auth.read(request, site))) return redirect(next);
+    if (env.DEV_LOGIN) return redirect(next, { 'set-cookie': await auth.cookie(site, { login: env.DEV_LOGIN, id: 1 }) });
+    if (!auth.ready(env)) return html(messagePage('Sign-in is not set up', 'This copy of host does not know the key of login.flisk.si yet.'), 503);
+    return auth.start(request, site, { next });
   }
-  if (request.method === 'GET' && path === '/auth/callback') {
-    const state = url.searchParams.get('state') || '';
-    const cookie = /(?:^|;\s*)host_state=([^;]+)/.exec(request.headers.get('cookie') || '')?.[1] || '';
-    const code = url.searchParams.get('code') || '';
-    if (!env.DB || !env.SESSION_SECRET || !code || !state || state !== cookie) return html(messagePage('Sign-in failed', 'The sign-in link expired. Start again.'), 400);
-    const login = await githubLogin(env, code, fetchImpl);
-    if (!login) return html(messagePage('Sign-in failed', "GitHub didn't confirm the sign-in. Start again."), 400);
-    const nextCookie = /(?:^|;\s*)host_next=([^;]+)/.exec(request.headers.get('cookie') || '')?.[1];
-    const headers = new Headers({ location: safeNext(nextCookie ? decodeURIComponent(nextCookie) : '') });
-    headers.append('set-cookie', await makeSession(env, login));
-    headers.append('set-cookie', 'host_state=; Path=/auth; Max-Age=0');
-    headers.append('set-cookie', 'host_next=; Path=/auth; Max-Age=0');
-    return new Response(null, { status: 303, headers });
+  if (request.method === 'GET' && path === '/auth/done') {
+    const { user, next } = await auth.done(request, site);
+    if (!env.DB || !user) return html(messagePage('Sign-in failed', 'The sign-in link expired. Start again.'), 400, { 'set-cookie': auth.clearState(site) });
+    if (!(await recordSignIn(env, user))) return html(messagePage(...OTHER_ACCOUNT), 403, { 'set-cookie': auth.clearState(site) });
+    return auth.finish(site, user, safeNext(next));
   }
   if (request.method === 'POST' && path === '/auth/signout') {
-    if (!sameOrigin(request, origin)) return html(messagePage('Not allowed', 'This form only works from host itself.'), 403);
-    return redirect('/', { 'set-cookie': clearSession() });
+    if (!auth.fromOurPages(request, site)) return html(messagePage('Not allowed', 'This form only works from host itself.'), 403);
+    return redirect('/', { 'set-cookie': auth.signOut(site) });
   }
 
   // ---- cabinet
   if (path === '/console' || path.startsWith('/console/')) {
     if (!env.DB) return html(messagePage('Sign-in is not set up', 'This copy of host has no key store yet.'), 503);
-    const session = await readSession(env, request);
+    const session = await auth.read(request, site);
     if (!session) return request.method === 'GET' ? redirect(`/auth/start?next=${encodeURIComponent(path + url.search)}`) : html(messagePage('Signed out', 'Sign in again.'), 401);
     const { login } = session;
+    if (!(await ownsName(env, login, session.id))) return html(messagePage(...OTHER_ACCOUNT), 403, { 'set-cookie': auth.signOut(site) });
+    await noteLogin(env, login);
     const canConnect = vaultReady(env);
     const page = async (section, extra = {}) =>
       html(cabinetPage({ origin, login, section, canConnect, hosts: await listHosts(env, login), defaultProvider: await getDefaultProvider(env, login), keys: await listKeys(env, login), connections: await listConnections(env, login), ...extra }), 200, { 'cache-control': 'no-store' });
@@ -179,7 +190,7 @@ async function route(request, env = {}, opts = {}) {
     // Same for the result page of Stop, which sits at /console/hosts/<id>/stop.
     if (request.method === 'GET' && /^\/console\/hosts\/[^/]+\/stop$/.test(path)) return redirect('/console?section=hosts');
     if (request.method === 'POST') {
-      if (!sameOrigin(request, origin)) return html(messagePage('Not allowed', 'This form only works from host itself.'), 403);
+      if (!auth.fromOurPages(request, site)) return html(messagePage('Not allowed', 'This form only works from host itself.'), 403);
       const form = await request.formData().catch(() => null);
       if (path === '/console/keys') {
         const made = await createKey(env, login, form?.get('name'));
@@ -214,7 +225,8 @@ async function route(request, env = {}, opts = {}) {
       }
       m = /^\/console\/hosts\/([^/]+)\/stop$/.exec(path);
       if (m) {
-        const done = await stopHost(env, login, decodeURIComponent(m[1]), { fetchImpl, providers });
+        const ref = safeDecode(m[1]);
+        const done = ref === null ? { error: 'no such host' } : await stopHost(env, login, ref, { fetchImpl, providers });
         return page('hosts', done.error ? { error: done.error } : { notice: 'Host stopped.' });
       }
     }
@@ -238,7 +250,8 @@ async function route(request, env = {}, opts = {}) {
     }
     const m = /^\/v1\/hosts\/([^/]+)$/.exec(path);
     if (m) {
-      const ref = decodeURIComponent(m[1]);
+      const ref = safeDecode(m[1]);
+      if (ref === null) return json(404, { error: 'no such host' });
       if (request.method === 'GET') {
         const h = await getHost(env, login, ref);
         return h ? json(200, { id: h.id, provider: h.provider, url: h.url, created: h.created, removed: h.removed, credential: h.token ? `${h.token}@${h.url}` : null }) : json(404, { error: 'no such host' });
@@ -259,8 +272,8 @@ async function route(request, env = {}, opts = {}) {
 const LOGIN_HOOK = '<span data-flisk-login hidden></span>';
 export async function handle(request, env = {}, opts = {}) {
   const res = await route(request, env, opts);
-  if (request.method !== 'GET' || !/_sess=/.test(request.headers.get('cookie') || '') || !(res.headers.get('content-type') || '').startsWith('text/html')) return res;
-  const login = (await readSession(env, request))?.login;
+  if (request.method !== 'GET' || !/flisk_host=/.test(request.headers.get('cookie') || '') || !(res.headers.get('content-type') || '').startsWith('text/html')) return res;
+  const login = (await auth.read(request, { ...env, PUBLIC_ORIGIN: env.PUBLIC_ORIGIN || new URL(request.url).origin }))?.login;
   if (!login) return res;
   const body = await res.text();
   if (!body.includes(LOGIN_HOOK)) return new Response(body, res);
@@ -270,4 +283,17 @@ export async function handle(request, env = {}, opts = {}) {
   return out;
 }
 
-export default { fetch: async (request, env) => withSecurityHeaders(await handle(request, env)) };
+// Plain HTTP goes to HTTPS with a 301 that keeps path and query. Localhost stays HTTP for `bun scripts/dev.mjs`.
+export function httpsRedirect(request) {
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return null;
+  url.protocol = 'https:';
+  return new Response(null, { status: 301, headers: { location: url.toString() } });
+}
+
+export default {
+  fetch: async (request, env, ectx) => {
+    fillLater(env, ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null);
+    return withSecurityHeaders(httpsRedirect(request) || await handle(request, env));
+  },
+};
