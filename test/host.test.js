@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
+import { fakeD1 } from './d1.js';
 import { HOSTS } from '../src/hosts.js';
 import { shell } from '../src/page.js';
 
@@ -61,16 +63,27 @@ describe('host.flisk.si', () => {
     const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
     expect(head).toContain('<script defer data-domain="host.flisk.si" src="https://flisk.sh/a.js"></script>');
   });
-  test('the home page preconnects to Google Fonts before loading the stylesheet', async () => {
+  test('the home page makes no request to Google Fonts and loads one shared stylesheet for Flisk Sans and JetBrains Mono', async () => {
     const html = await (await get('/')).text();
     const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
-    const google = '<link rel="preconnect" href="https://fonts.googleapis.com">';
-    const gstatic = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
-    const stylesheet = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?';
-    expect(head).toContain(google);
-    expect(head).toContain(gstatic);
-    expect(head.indexOf(google)).toBeLessThan(head.indexOf(stylesheet));
-    expect(head.indexOf(gstatic)).toBeLessThan(head.indexOf(stylesheet));
+    expect(html).not.toContain('fonts.googleapis.com');
+    expect(html).not.toContain('fonts.gstatic.com');
+    expect(head).toContain('<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">');
+    expect(head).not.toContain('href="/fonts/');
+    expect(html).not.toMatch(/jetbrainsmono|fonts-24b4e4e4/);
+    expect(html).not.toContain('Inter Tight');
+  });
+  test('every page kind links Flisk Sans and no old text font is left', async () => {
+    const { cabinetPage, messagePage } = await import('../src/console.js');
+    const link = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">';
+    const pages = [
+      await (await get('/')).text(), await (await get('/zh')).text(), await (await get('/rating')).text(), await (await get('/docs')).text(),
+      await (await get('/nope')).text(),
+      messagePage('T', 'x'), cabinetPage({ origin: 'https://host.flisk.si', login: 'demo' }),
+    ];
+    for (const html of pages) { expect(html).toContain(link); expect(html).not.toContain('Inter Tight'); }
+    expect(pages[0]).toContain("'Flisk Sans'");
+    expect(existsSync(new URL('../public/fonts/', import.meta.url))).toBe(false);
   });
   test('no script in the page except the shared Flisk bar, Flisk Analytics and the language pill inline script', async () => {
     const html = await (await get('/')).text();
@@ -167,5 +180,43 @@ describe('public API docs', () => {
     const html = await res.text();
     expect(html).toContain('/v1/hosts');
     expect(html).toContain('<title>Host API docs</title>');
+  });
+});
+
+describe('malformed percent escapes in host refs (#124)', () => {
+  test('GET, DELETE and console stop answer 404 / no such host instead of throwing URIError', async () => {
+    const env = {
+      DB: fakeD1(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')),
+      SESSION_SECRET: 's'.repeat(32),
+      PROVIDER_KEYS_SECRET: 'p'.repeat(40),
+      DEV_LOGIN: 'tester',
+      PUBLIC_ORIGIN: 'https://host.test',
+    };
+    const origin = 'https://host.test';
+    const cookie = (await handle(new Request(`${origin}/auth/start?next=/console`), env)).headers.get('set-cookie').split(';')[0];
+    const keyHtml = await (await handle(new Request(`${origin}/console/keys`, {
+      method: 'POST',
+      headers: { cookie, origin },
+      body: new URLSearchParams({ name: 'k' }),
+    }), env)).text();
+    const key = /host_[A-Za-z0-9_-]+/.exec(keyHtml)[0];
+    const auth = { authorization: `Bearer ${key}` };
+
+    for (const bad of ['%', '%ZZ', '%E0%A4', 'host_demo_x%41']) {
+      const getRes = await handle(new Request(`${origin}/v1/hosts/${bad}`, { headers: auth }), env);
+      expect(getRes.status).toBe(404);
+      expect(await getRes.json()).toEqual({ error: 'no such host' });
+
+      const delRes = await handle(new Request(`${origin}/v1/hosts/${bad}`, { method: 'DELETE', headers: auth }), env);
+      expect(delRes.status).toBe(404);
+      expect(await delRes.json()).toEqual({ error: 'no such host' });
+
+      const stopRes = await handle(new Request(`${origin}/console/hosts/${bad}/stop`, {
+        method: 'POST',
+        headers: { cookie, origin },
+      }), env);
+      expect(stopRes.status).toBe(200);
+      expect(await stopRes.text()).toContain('no such host');
+    }
   });
 });

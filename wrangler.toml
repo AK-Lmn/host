@@ -5,10 +5,18 @@ compatibility_date = "2026-10-01"
 # host.flisk.si on the flisk.si zone. D1 holds host keys, vaulted provider keys and host records.
 routes = [{ pattern = "host.flisk.si", custom_domain = true }]
 
+# Static files are answered by Cloudflare itself and do not count as Worker requests.
+[assets]
+directory = "./public"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "flisk-inference"
 database_id = "f72dd429-fe8d-459c-ae1e-8ab1793ed315"
+# The database is shared, so this Worker records its applied migrations/ in its own table.
+migrations_table = "host_migrations"
 
 [vars]
 PUBLIC_ORIGIN = "https://host.flisk.si"
+# The public half of login.flisk.si's signing key (https://login.flisk.si/key). Not a secret.
+LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
